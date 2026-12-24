@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://helloleonidadecode-design.github.io/garden-agencies/sitemap.xml
