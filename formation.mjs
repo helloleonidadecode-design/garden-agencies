@@ -1,3 +1,5 @@
+import { makePackage, cavities } from './package-model.mjs';
+import { pipeline, ions, fallbackFinish } from './optics.mjs';
 import * as THREE from 'three';
 import {gsap} from 'gsap';
 import {rand, paint, strip, ceramic, carrier, die, frame, contacts, crystal} from './surfaces.mjs';
@@ -20,20 +22,49 @@ function begin(){
   const camera=new THREE.OrthographicCamera(-width/2,width/2,height/2,-height/2,.1,60);
   camera.position.z=12;
   camera.updateMatrixWorld();
-  const glOptions={antialias:true,alpha:true,powerPreference:'low-power',premultipliedAlpha:true};
-  const context=canvas.getContext('webgl2',glOptions)||canvas.getContext('webgl',glOptions);
+  const glOptions={antialias:false,alpha:true,powerPreference:'low-power',premultipliedAlpha:true};
+  const context=canvas.getContext('webgl2',glOptions);
   const renderer=context?new THREE.WebGLRenderer({canvas,context,...glOptions}):null;
-  // Canvas projects the same Three.js geometry when the browser has GPU rendering disabled.
+  // Older devices without WebGL2 use a projected scene with baked lighting.
   const cpu=renderer?null:canvas.getContext('2d');
   if(!renderer&&!cpu)return;
   if(renderer)renderer.setClearColor(0,0);
+  const post=renderer?pipeline(renderer,scene,camera):fallbackFinish(cpu,canvas);
   const group=(parent=scene)=>{const g=new THREE.Group();parent.add(g);return g};
   const model=group(), bed=group(model), wafer=group(model), backing=group(model), substrate=group(model);
   const lugs=group(model),frameGroup=group(model),core=group(model);
   const faces=[],textures=new Map();
-  const white=strip(), dark=strip(['#05101f','#25314b','#040912','#304969','#0c172a']);
-  const copper=strip(['#86450c','#ffda8a','#ffefc2','#bb712b','#8c521c','#ffd888','#ffecb5']);
-  const pins=contacts(), silicon=die(), disk=crystal();
+  const ao=cavities();
+  let pack;
+  const pinSides=[];
+  const sparks=ions(model,cpu,canvas);
+  const white=cpu&&strip(), dark=cpu&&strip(['#05101f','#25314b','#040912','#304969','#0c172a']);
+  const copper=cpu&&strip(['#86450c','#ffda8a','#ffefc2','#bb712b','#8c521c','#ffd888','#ffecb5']);
+  // Prefilter dense circuit lines for the canvas fallback. WebGL uses mipmaps.
+  function circuitMap(source,size){
+    if(!cpu)return source;
+    return paint(size,size,c=>{
+      c.imageSmoothingQuality='high';
+      c.drawImage(source,0,0,size,size);
+    });
+  }
+  const pins=cpu&&contacts(), silicon=circuitMap(die(),384), disk=crystal(),board=circuitMap(carrier(),512);
+  if(cpu){
+    // Grade procedurally generated maps once. Preserve clear areas and warm contacts.
+    for(const map of [silicon,disk,board]){
+      const c=map.getContext('2d'),data=c.getImageData(0,0,map.width,map.height),v=data.data;
+      for(let i=0;i<v.length;i+=4){
+        const l=(v[i]*.22+v[i+1]*.7+v[i+2]*.08)/255;
+        const deep=(1-l)*(1-l);
+        v[i]=v[i]*(1.055-.18*deep);
+        v[i+1]=v[i+1]*(1.04-.09*deep);
+        v[i+2]=v[i+2]*(1.025+.085*deep);
+      }
+      c.putImageData(data,0,0);
+    }
+    const c=board.getContext('2d');c.globalCompositeOperation='multiply';
+    c.globalAlpha=.8;c.drawImage(ao,0,0,board.width,board.height);
+  }
   const waferSpan=4.48, tile=waferSpan/16;
   const sharedQuad=new THREE.PlaneGeometry(1,1);
   const light=new THREE.Vector3(-.58,.76,.75).normalize();
@@ -45,21 +76,14 @@ function begin(){
       tex.anisotropy=renderer?min(4,renderer.capabilities.getMaxAnisotropy()):1;
       textures.set(map,tex);
     }
-    const mat=new THREE.MeshBasicMaterial({map:textures.get(map),transparent:true,alphaTest:.012,depthWrite:true});
-    // A moving softbox reflection in the local coordinates of the machined faces.
-    const beam={value:-2},spec={value:options.shine||0};
-    mat.onBeforeCompile=shader=>{
-      shader.uniforms.uBeam=beam;shader.uniforms.uSpec=spec;
-      shader.fragmentShader='uniform float uBeam;uniform float uSpec;\n'+shader.fragmentShader.replace(
-        '#include <map_fragment>',`#include <map_fragment>
-        float d=abs(vMapUv.x + 0.32*(1.-vMapUv.y) - uBeam);
-        float glint=(1.-smoothstep(0.,.26,d))*.38+(1.-smoothstep(0.,.045,d))*.28;
-        diffuseColor.rgb+=vec3(.70,.9,1.)*glint*uSpec;`);
-    };
+    const tex=textures.get(map);
+    const mat=renderer&&options.kind ? pack.faceMaterial(options.kind,tex)
+      : new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.012,depthWrite:true});
+    const spec={value:options.shine||0};
     const m=new THREE.Mesh(sharedQuad,mat);
     m.scale.set(w,h,1);m.position.z=z;parent.add(m);
-    m.userData={map,beam,spec,metal:options.metal,side:options.side,alpha:1};
-    m.renderOrder=faces.length;
+    m.userData={map,spec,metal:options.metal,side:options.side,alpha:1};
+    m.renderOrder=options.order??faces.length;
     faces.push(m);return m;
   }
   function plate(parent,w,bottom,thickness,tex,edge,shine){
@@ -73,27 +97,36 @@ function begin(){
     return g;
   }
   // Thin circular rim and patterned wafer. The centre tile is a separate mesh.
-  const rimTex=document.createElement('canvas');rimTex.width=rimTex.height=512;
-  const rc=rimTex.getContext('2d');
-  rc.beginPath();rc.arc(256,256,255,0,tau);rc.lineWidth=5;rc.strokeStyle='#c2dbfc';rc.stroke();
-  for(let i=0;i<3;i++)face(wafer,waferSpan,waferSpan,-.026+i*.01,rimTex);
-  face(wafer,waferSpan,waferSpan,0,disk,{shine:1.2});
-  const pinSides=[];
+  if(cpu){
+    const rimTex=document.createElement('canvas');rimTex.width=rimTex.height=512;
+    const rc=rimTex.getContext('2d');
+    rc.beginPath();rc.arc(256,256,255,0,tau);rc.lineWidth=5;rc.strokeStyle='#c2dbfc';rc.stroke();
+    for(let i=0;i<3;i++)face(wafer,waferSpan,waferSpan,-.026+i*.01,rimTex);
+    face(wafer,waferSpan,waferSpan,0,disk,{shine:1.2});
+  }
   for(let i=0;i<4;i++){
     const arc=group(lugs);arc.rotation.z=i*Math.PI/2;
     const bank=group(arc);pinSides.push(bank);
+    if(renderer)continue;
     const band=face(bank,3.31,.158,0,pins);
     band.position.y=-1.887;
     const lip=face(bank,3.31,.103,-.05,pins,{side:true});
     lip.rotation.x=Math.PI/2;lip.position.y=-1.96;
     const feet=face(bank,3.31,.09,-.10,pins);feet.position.y=-2;
   }
-  plate(backing,3.63,0,.145,ceramic(),dark,.53);
-  plate(backing,3.56,.145,.036,copper,copper,.52);
-  plate(substrate,3.49,0,.127,carrier(),dark,.25);
-  plate(frameGroup,3.42,0,.093,frame(),white,1.14);
-  plate(core,2.05,-.113,.055,copper,dark,.6);
-  plate(core,2.005,-.058,.058,silicon,white,.65);
+  if(cpu){
+    plate(backing,3.63,0,.145,ceramic(),dark,.53);
+    plate(backing,3.56,.145,.036,copper,copper,.52);
+    plate(substrate,3.49,0,.127,board,dark,.25);
+    plate(frameGroup,3.42,0,.093,frame(),white,1.14);
+    plate(core,2.05,-.113,.055,copper,dark,.6);
+    plate(core,2.005,-.058,.058,silicon,white,.65);
+  }else{
+    pack=makePackage({scene,renderer,model,backing,substrate,frameGroup,core,pinSides,ao,wafer,span:waferSpan});
+    face(wafer,waferSpan,waferSpan,0,disk,{kind:'wafer',order:2});
+    face(substrate,3.434,3.434,.127,board,{kind:'board',order:11});
+    face(core,1.991,1.991,0,silicon,{kind:'silicon',order:26});
+  }
 
   // A sampled, rippled surface with individual grains climbing in spiral paths.
   // Dense grains resting on the ground share a cached layer until they lift.
@@ -121,6 +154,12 @@ function begin(){
         buffer.data[4*j+3]=255;
       }
     }
+    // Close small gaps in the packed grains, leaving the loose silhouette intact.
+    const pixels=new Uint32Array(buffer.data.buffer);
+    for(let i=2*w;i<w*(h-2);i++){
+      if(!pixels[i]&&pixels[i-w]&&pixels[i+2*w])pixels[i]=pixels[i-w];
+      if(!pixels[i]&&pixels[i-1]&&pixels[i+2])pixels[i]=pixels[i+2];
+    }
     c.putImageData(buffer,0,0);
   });
   const underlayer=face(bed,900/175,480/175,-2.3,bankTexture);
@@ -136,21 +175,23 @@ function begin(){
   geometry.setAttribute('diameter',new THREE.BufferAttribute(sizes,1));
   const factor={value:1},grainAlpha={value:1};
   const dustMaterial=new THREE.ShaderMaterial({
-    transparent:true,depthWrite:true,uniforms:{factor,grainAlpha},
+    transparent:true,depthWrite:true,uniforms:{factor,grainAlpha,cooling:{value:0}},
     vertexShader:`attribute vec3 tint; attribute float diameter;uniform float factor;varying vec3 colorOut;
       void main(){colorOut=tint;gl_PointSize=max(1.,diameter*factor);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 colorOut;uniform float grainAlpha;
+    fragmentShader:`varying vec3 colorOut;uniform float grainAlpha,cooling;
       void main(){vec2 p=gl_PointCoord-.5;float r=dot(p,p); if(r>.248)discard;
       float v=1.08-.34*p.x-.38*p.y-r*.45;
-      gl_FragColor=vec4(colorOut*v,grainAlpha);}`
+      vec3 cold=vec3(.11,.39,.92)*(.54+colorOut.r);
+      vec3 warm=pow(colorOut,vec3(2.2));
+      gl_FragColor=vec4(mix(warm,cold,cooling)*v,grainAlpha);}`
   });
-  const grains=new THREE.Points(geometry,dustMaterial);grains.frustumCulled=false;grains.renderOrder=faces.length+1;scene.add(grains);
+  const grains=new THREE.Points(geometry,dustMaterial);grains.frustumCulled=false;grains.renderOrder=90;scene.add(grains);
   // Write projected grains to one pixel buffer, avoiding thousands of draw calls.
   const dustLayer=cpu?document.createElement('canvas'):null;
   const dustCtx=dustLayer?.getContext('2d');
   let dustImage,dustPixels;
-  const swatches=cpu?new Uint32Array(grainCount):null;
+  const swatches=cpu?new Uint32Array(grainCount*16):null;
   const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
   const rgba=(r,g,b)=>littleEndian?(255<<24)|(b<<16)|(g<<8)|r:(r<<24)|(g<<16)|(b<<8)|255;
   for(let i=0;i<grainCount;i++){
@@ -161,20 +202,24 @@ function begin(){
     const hill=max(0,1-r+sin(r*9+a*2)*.038+ripple*sin(Math.PI*r));
     const x=radius*cos(a)-.12*hill, z=radius*sin(a)*.81;
     const y=hill*1.63-.84-.28*z+rand()*.045;
-    const amt=rand(),end=2.39*sqrt(rand()),b=a+rand()*1.5;
+    const amt=rand(),end=2.217*sqrt(rand()),b=a+rand()*1.5;
     samples.set([x,y,z,amt,b,end,rand(),rand(),rand()],k);
     const shade=clamp(.55-.22*cos(a)-.06*sin(a)+ripple*1.65+.53*(rand()-.5)+.09*hill);
     const red=min(1,.41+shade*.88),green=.235+shade*.68,blue=.099+shade*.62;
     colors.set([red,green,blue],3*i);
     sizes[i]=(.008+.019*rand())*(edge ? .58 : 1)*(cpu?1.15:1);
-    if(cpu)swatches[i]=rgba(Math.round(255*red),Math.round(255*green),Math.round(255*blue));
+    if(cpu)for(let step=0;step<16;step++){
+      const k=step/15;
+      swatches[i+step*grainCount]=rgba(Math.round(lerp(255*red,91*red,k)),Math.round(lerp(255*green,190*red,k)),Math.round(lerp(255*blue,255,k)));
+    }
   }
-  
+
   function sand(t){
     grains.visible=t<3.81;
     if(!grains.visible)return;
     grainAlpha.value=1-smooth(3.09,3.8,t);
     const dissolve=smooth(1.47,3.45,t);
+    dustMaterial.uniforms.cooling.value=smooth(2.34,3.32,t);
     // Project destination points to the tilted wafer, including its live rotation.
     const m=wafer.matrixWorld.elements;
     for(let i=0;i<grainCount;i++){
@@ -265,6 +310,8 @@ function begin(){
     });
     frameGroup.visible=s.case>0;frameGroup.position.z=.083+.69*(1-s.case);
     frameGroup.rotation.z=(1-s.case)*.175;
+    const charge=sparks.update(t,s);
+    if(pack)pack.update(s,charge);
     scene.updateMatrixWorld(true);
     sand(t);
     if(cpu){
@@ -286,8 +333,7 @@ function begin(){
       const d=max(0,light.dot(normal));
       const intensity=m.userData.metal ? .58+.49*d : .925+.115*d;
       m.material.opacity=m.userData.alpha=opacity;
-      m.material.color.setScalar(intensity);
-      m.userData.beam.value=glint;
+      if(!m.material.isMeshStandardMaterial)m.material.color.setScalar(intensity);
       if(cpu){
         // Front leads emerge from the sidewall, while the far bank is occluded.
         if(owner===lugs && m.parent.matrixWorld.elements[14]>0)frontContacts.push([m,intensity]);
@@ -295,7 +341,9 @@ function begin(){
       }
     }
     for(const [m,intensity] of frontContacts)renderCPU(m,intensity);
+    if(cpu)post.wires(model,projection,smooth(.85,1,s.land));
     if(cpu&&grains.visible){
+      const offset=Math.round(15*dustMaterial.uniforms.cooling.value)*grainCount;
       const w=dustLayer.width,h=dustLayer.height,scale=w/width;
       dustPixels.fill(0);
       for(let i=0;i<grainCount;i++){
@@ -305,7 +353,7 @@ function begin(){
         let at=y*w+x;
         for(let j=0;j<size;j++,at+=w){
           const trim=(size>2&&(j===0||j===size-1))?1:0;
-          for(let k=trim;k<size-trim;k++)dustPixels[at+k]=swatches[i];
+          for(let k=trim;k<size-trim;k++)dustPixels[at+k]=swatches[offset+i];
         }
       }
       dustCtx.putImageData(dustImage,0,0);
@@ -313,7 +361,8 @@ function begin(){
       cpu.drawImage(dustLayer,0,0,canvas.width,canvas.height);
       cpu.globalAlpha=1;
     }
-    if(renderer)renderer.render(scene,camera);
+    if(renderer)post.render(s,charge);
+    else{sparks.project(projection);post.bloom(charge,s.wafer)}
     product.style.setProperty('--ground',(.94-.46*smooth(1.4,3.4,t)+.32*s.base-.08*idle).toFixed(3));
     const stage=t<2.97?'Silica sand':t<5.38?'Silicon wafer':t<6.79?'Silicon die':t<8.68?'Chip assembly':'Finished chip';
     const icon=t>=end?'again':paused?'play':'pause';
@@ -327,7 +376,7 @@ function begin(){
   const pointer={x:0,y:0},target={x:0,y:0};
   let paused=reduced.matches,time=paused?end:0,onscreen=true,raf=0,then=0,dirty=true,failed=false;
   function resize(){
-    const px=min(2,window.devicePixelRatio||1),w=Math.round(min(cpu?1100:1410,canvas.getBoundingClientRect().width*px));
+    const px=min(2,window.devicePixelRatio||1),w=Math.round(min(cpu?1000:1220,canvas.getBoundingClientRect().width*max(cpu?1.20:1.38,px)));
     if(w<4)return;
     if(renderer)renderer.setSize(w,Math.round(w/1.1),false);
     else{
@@ -336,6 +385,7 @@ function begin(){
       dustImage=dustCtx.createImageData(dustLayer.width,dustLayer.height);
       dustPixels=new Uint32Array(dustImage.data.buffer);
     }
+    post.resize(canvas.width,canvas.height);
     dirty=true;requestFrame();
   }
   function halt(){

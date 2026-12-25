@@ -26,3 +26,11 @@ node bundle.mjs
 ```
 
 Three.js is provided under the MIT licence. GSAP is subject to the [GSAP Standard License](https://gsap.com/standard-license). Both libraries are included in the local bundle with their notices.
+
+### Rendering
+
+`package-model.mjs` builds a bevelled package with 192 bent leads, 120 wire bonds and a patterned die. Standard and physical materials distinguish gold, ceramic, brushed metal and iridescent silicon. A generated studio environment supplies reflections where floating-point rendering is supported.
+
+`optics.mjs` handles the wafer particles, the light travelling along the wires, depth-based ambient occlusion, selective bloom and colour grading. WebGL 2 draws these passes only while the scene changes. Browsers without WebGL 2 use canvas projection, baked shading and a lighter glow pass. With reduced motion enabled the finished chip is shown first.
+
+After rebuilding the public bundle, update the `formation.js?v=` value in `index.html` to refresh cached scripts on GitHub Pages.
