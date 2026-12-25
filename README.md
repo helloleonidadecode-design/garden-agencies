@@ -13,3 +13,16 @@ The form prepares a draft in the visitor’s mail app. The visitor can also copy
 ## Assets
 
 Images are illustrative. The semiconductor artwork does not identify a specific product or imply a stock offer. The locally hosted Inter font is distributed under the SIL Open Font License in inter-OFL.txt.
+
+## Sand to chip
+
+The homepage plays an illustrative sequence from silica sand to a patterned silicon wafer, a single die and a packaged chip. Three.js supplies the scene geometry and WebGL renderer. GSAP controls assembly and timing. Where WebGL is unavailable, a canvas renderer projects the same scene. The sequence pauses out of view, respects reduced motion and can be replayed.
+
+The static release includes the compiled script and requires no installation. To edit the animation, change `formation.mjs` or the procedural textures in `surfaces.mjs`. Rebuild with Node.js from this directory.
+
+```sh
+npm install --no-save --no-package-lock three@0.160.1 gsap@3.13.0 esbuild@0.25.12
+node bundle.mjs
+```
+
+Three.js is provided under the MIT licence. GSAP is subject to the [GSAP Standard License](https://gsap.com/standard-license). Both libraries are included in the local bundle with their notices.
