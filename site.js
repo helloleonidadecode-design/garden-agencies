@@ -176,30 +176,42 @@ function installPointerGlow() {
   const glow = document.createElement('div');
   glow.className = 'pointer-glow';
   glow.setAttribute('aria-hidden', 'true');
+  for (const layer of ['halo', 'core']) {
+    const light = document.createElement('span');
+    light.className = layer;
+    glow.append(light);
+  }
   document.body.append(glow);
 
-  let release, nativeTouch = false;
+  let release, nativeTouch = false, touchMode = null;
   function follow(point, touch) {
     if (disabled.matches) return;
-    clearTimeout(release);
-    // Ease mouse movement only. Place taps and first arrivals immediately.
-    const smooth = !touch && glow.classList.contains('tracking') && !glow.classList.contains('touch');
-    glow.classList.toggle('smooth', smooth);
-    glow.classList.toggle('touch', touch);
-    glow.classList.add('tracking');
-    glow.style.transform = `translate3d(${point.clientX}px,${point.clientY}px,0) translate(-50%,-50%)`;
+    // Snap to first contact, including a new tap during the previous fade.
+    if (touchMode !== touch || release) {
+      clearTimeout(release);
+      release = 0;
+      touchMode = touch;
+      glow.classList.remove('following');
+      glow.classList.toggle('touch', touch);
+      glow.classList.add('tracking');
+    } else {
+      glow.classList.add('following');
+    }
+    glow.style.setProperty('--at', `translate3d(${point.clientX}px,${point.clientY}px,0)`);
   }
 
   function hide() {
     clearTimeout(release);
+    release = 0;
     nativeTouch = false;
-    glow.classList.remove('tracking', 'smooth');
+    touchMode = null;
+    glow.classList.remove('tracking');
   }
 
   const passive = {passive: true};
   const endTouch = () => {
     nativeTouch = false;
-    if (glow.classList.contains('touch')) release = setTimeout(hide, 85);
+    if (touchMode && !release) release = setTimeout(hide, 85);
   };
   const pointer = event => {
     if (event.isPrimary && !nativeTouch) follow(event, event.pointerType === 'touch');

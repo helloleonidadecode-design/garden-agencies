@@ -335,16 +335,29 @@ article+article{margin-top:2rem}
  #hero-title span{-webkit-text-fill-color:currentColor;background:none}
  .btn,#menu{border-color:ButtonText}
 }
-/* Light follows the pointer without changing the page's hit targets. */
+/* The centre stays close to the pointer. The wider light follows it. */
 .pointer-glow{
  position:fixed;top:0;left:0;z-index:10;pointer-events:none;
- width:clamp(260px,34vmax,480px);aspect-ratio:1;border-radius:50%;
- background:radial-gradient(closest-side,rgba(86,170,255,.19),rgba(48,137,255,.1) 31%,rgba(40,116,248,.035) 64%,transparent);
+ --diameter:clamp(270px,35vmax,480px);
  mix-blend-mode:screen;opacity:0;transition:opacity .38s ease-out;
 }
-.pointer-glow.tracking{opacity:1;transition-duration:.1s}
-.pointer-glow.smooth{transition:opacity .1s ease-out,transform 95ms ease-out}
-.pointer-glow.touch{width:clamp(180px,56vmin,300px)}
+.pointer-glow.tracking{opacity:1;transition-duration:90ms}
+.pointer-glow.touch{--diameter:clamp(190px,57vmin,300px)}
+.pointer-glow span{
+ position:absolute;top:0;left:0;aspect-ratio:1;pointer-events:none;
+ transform:var(--at) translate(-50%,-50%);
+}
+.pointer-glow .halo{
+ width:var(--diameter);
+ background:radial-gradient(closest-side,rgba(56,142,255,.19),rgba(42,130,255,.105) 34%,rgba(37,114,238,.035) 66%,transparent);
+}
+.pointer-glow .core{
+ width:calc(var(--diameter) * .48);
+ background:radial-gradient(closest-side,rgba(130,211,255,.135),rgba(85,171,255,.055) 43%,transparent);
+}
+.pointer-glow.following .halo{transition:transform 300ms cubic-bezier(.17,.58,.32,1)}
+.pointer-glow.following:not(.touch) .core{transition:transform 105ms ease-out}
+.pointer-glow.following.touch .halo{transition-duration:190ms}
 @media(prefers-reduced-motion:reduce),(forced-colors:active),print{
  .pointer-glow{display:none}
 }
