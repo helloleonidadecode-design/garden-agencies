@@ -21,8 +21,8 @@ The homepage plays an illustrative sequence from silica sand to a patterned sili
 The static release includes the compiled script and requires no installation. To edit the animation, change `formation.mjs` or the procedural textures in `surfaces.mjs`. Rebuild with Node.js from this directory.
 
 ```sh
-npm install --no-save --no-package-lock three@0.160.1 gsap@3.13.0 esbuild@0.25.12
-node bundle.mjs
+npm ci --ignore-scripts
+npm test
 ```
 
 Three.js is provided under the MIT licence. GSAP is subject to the [GSAP Standard License](https://gsap.com/standard-license). Both libraries are included in the local bundle with their notices.
@@ -33,4 +33,16 @@ Three.js is provided under the MIT licence. GSAP is subject to the [GSAP Standar
 
 `optics.mjs` handles the wafer particles, the light travelling along the wires, depth-based ambient occlusion, selective bloom and colour grading. WebGL 2 draws these passes only while the scene changes. Browsers without WebGL 2 use canvas projection, baked shading and a lighter glow pass. With reduced motion enabled the finished chip is shown first.
 
-After rebuilding the public bundle, update the `formation.js?v=` value in `index.html` to refresh cached scripts on GitHub Pages.
+## Release checks
+
+Use `npm run build` after changing the animation. In the source checkout, run `python3 build.py` to regenerate HTML, integrity values, hosting rules and sitemap, then `python3 verify.py` to test internal references. The Pages repository contains the generated pages. If you edit the flat release directly, refresh the asset query string (first 12 hex digits of SHA-256) and integrity attribute (base64 SHA-384) wherever each changed script or stylesheet is referenced. Upload the pages and assets together.
+
+Run `npm test` from either layout before publishing. It compares a clean in-memory bundle with the committed script, checks local assets and their integrity, and verifies privacy links, the content policy and the initial homepage size. The read-only verification workflow runs on main branch pushes. It does not replace deployment checks.
+
+## Browser protections
+
+The HTML sets a restrictive content policy and a no-referrer policy. External scripts and stylesheets use integrity attributes. JavaScript hides the enquiry form in a third-party frame and provides a standalone link. On GitHub Pages these controls cannot enforce the full HTTP policy.
+
+The `_headers` file is for static hosts that support this format. GitHub Pages ignores it. To activate the full controls, configure a compatible HTTPS origin or proxy with these rules. Stage the policy in report-only mode first, verify the chip, logo, email draft, copy fallback and service photos, then enforce it. Check the HTTPS responses for all seven pages, including frame-ancestors, X-Frame-Options and X-Content-Type-Options. Keep the existing Pages URL as canonical unless the public address actually changes.
+
+The enquiry privacy notice is linked at the form and in every footer. Update it whenever email handling, hosting or tracking changes.

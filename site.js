@@ -83,7 +83,7 @@ if (isHome) {
   document.fonts.ready.then(measureTitle);
   window.addEventListener('resize',measureTitle,{passive:true});
   const offers=Array.from(document.querySelectorAll('.offer'));
-  const photos=Array.from(document.querySelectorAll('#service-photo img'));
+  const photo=$('#service-photo img');
   for (const offer of offers) {
     // Ignore the initial open panel. A summary click covers both touch and keyboard.
     offer.querySelector('summary').addEventListener('click', () => {
@@ -94,11 +94,28 @@ if (isHome) {
     offer.addEventListener('toggle', () => {
       if (!offer.open) return;
       for (const other of offers) if(other!==offer)other.open=false;
-      photos.forEach((photo,i)=>photo.classList.toggle('shown', i===Number(offer.dataset.id)));
+      photo.src=offer.dataset.photo;
     });
   }
 }
 const form=$('#enquiry');
+// GitHub Pages cannot set frame-ancestors. Keep the form out of third-party embeds.
+// This is a usability safeguard, not a substitute for the response header.
+function thirdPartyFrame() {
+  if (window.top === window.self) return false;
+  try { return window.top.location.origin !== location.origin; }
+  catch { return true; }
+}
+if (thirdPartyFrame()) {
+  form.hidden=true;
+  const standalone=document.createElement('a');
+  standalone.className='text-link';
+  standalone.href=new URL('#contact',location.href).href;
+  standalone.target='_blank';
+  standalone.rel='noopener noreferrer';
+  standalone.textContent='Open this page to make an enquiry';
+  $('.contact-info').append(standalone);
+}
 const {service,requirement}=form.elements;
 const statusLine=$('.note');
 const fallback=$('.fallback');
@@ -149,13 +166,13 @@ function validate(){
 }
 form.addEventListener('submit',e=>{
   e.preventDefault();
-  if(!validate())return;
+  if(form.hidden||!validate())return;
   const {subject,body}=draft();
   statusLine.textContent='Send the draft in your email app. If the app didn’t open, use Copy enquiry and email '+destination+'.';
   location.href='mailto:'+destination+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 });
 copy.addEventListener('click',async()=>{
-  if(!validate())return;
+  if(form.hidden||!validate())return;
   const {subject,body}=draft();
   const text=subject+'\n\n'+body.replaceAll('\r\n', '\n');
   fallback.hidden = true;

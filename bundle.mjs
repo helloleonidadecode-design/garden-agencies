@@ -1,4 +1,4 @@
-// Run after installing three@0.160.1 gsap@3.13.0 esbuild@0.25.12 as build tools.
+// Use npm ci and npm run build. Both repository layouts share the lockfile.
 import {createRequire} from 'node:module';
 import {existsSync,readFileSync} from 'node:fs';
 import {join,dirname} from 'node:path';
