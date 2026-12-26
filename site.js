@@ -69,12 +69,13 @@ if (isHome) {
   placeDock();
   new ResizeObserver(placeDock).observe(menu);
   window.addEventListener('resize', placeDock, {passive: true});
-  const headline=$('#hero-title');
+  const headline=$('#hero-title .nameplate');
   const measureTitle=()=>{
     const tall=matchMedia('(max-aspect-ratio: 6/7)').matches;
     const first=headline.firstElementChild, last=headline.lastElementChild;
     const span=tall?first.offsetWidth:headline.offsetWidth;
-    const scale=(document.documentElement.clientWidth*(tall ? .908 : .934))/span;
+    if (!span) return;
+    const scale=Math.min(1.38,document.documentElement.clientWidth*(tall ? .907 : .929)/span);
     headline.style.setProperty('--fit',scale);
     if(tall) last.style.setProperty('--widen', first.offsetWidth / last.offsetWidth);
   };

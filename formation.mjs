@@ -17,6 +17,46 @@ const clamp=x=>min(1,max(0,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
 function smooth(a,b,x){const p=clamp((x-a)/(b-a));return p*p*(3-2*p)}
 
+// Drive brand motion from the chip's playhead, including pauses and replay.
+// Only the complete tagline is exposed to assistive technology.
+function makeBrandSequence() {
+  const plate=hero.querySelector('.nameplate');
+  const motto=hero.querySelector('.motto');
+  const full=motto.querySelector('.motto-full');
+  const cues=Array.from(full.children, item=>{
+    const cue=item.cloneNode(true);
+    cue.className='motto-cue';
+    cue.setAttribute('aria-hidden','true');
+    motto.append(cue);
+    return cue;
+  });
+  const show=(element,alpha,offset)=>{
+    const opacity=alpha.toFixed(3);
+    if (element.style.opacity===opacity) return;
+    element.style.opacity=opacity;
+    element.style.transform='translateY('+offset.toFixed(3)+'em)';
+  };
+  const breaks=[0,3.28,6.86,10.04];
+  return t=>{
+    if (reduced.matches) {
+      hero.classList.remove('sequenced');
+      plate.style.removeProperty('--gleam');
+      return;
+    }
+    hero.classList.add('sequenced');
+    const glint=smooth(.12,2.58,t)+smooth(8.48,10.93,t);
+    const shine=(-25+150*(glint%1)).toFixed(2)+'%';
+    if(plate.style.getPropertyValue('--gleam')!==shine)plate.style.setProperty('--gleam',shine);
+    cues.forEach((cue,i)=>{
+      const enter=i?smooth(breaks[i]-.12,breaks[i]+.46,t):1;
+      const exit=smooth(breaks[i+1]-.4,breaks[i+1]+.04,t);
+      show(cue,enter*(1-exit),.48*(1-enter-exit));
+    });
+    const resolve=smooth(9.98,10.7,t);
+    show(full,resolve,.36*(1-resolve));
+  };
+}
+
 function begin(){
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-width/2,width/2,height/2,-height/2,.1,60);
@@ -235,7 +275,10 @@ function begin(){
       const drift=(1-fall);
       const rise=arc*(.76+wave*1.04);
       points[j]=lerp(x*(.23+.77*fall)+.16*drift,tx,move)+rise*.63*cos(phase);
-      points[j+1]=lerp(y+drift*(1.1+f*1.7),ty,move)+rise*(.32+.6*f)+sin(phase)*arc*.38;
+      // Keep the falling stream inside the model area, clear of the company name.
+      const startHeight=lerp(y,1.12+.5*f,drift);
+      const altitude=lerp(startHeight,ty,move)+rise*(.32+.6*f)+sin(phase)*arc*.38;
+      points[j+1]=altitude>1.4?1.4+.33*Math.tanh((altitude-1.4)/.33):altitude;
       points[j+2]=lerp(z,tz+.012,move)+rise*.62*sin(phase);
     }
     factor.value=(canvas.width/width)*(1+.54*sin(Math.PI*dissolve)-.38*dissolve);
@@ -262,6 +305,7 @@ function begin(){
    .to(s,{sweep:1.93,duration:1.87,ease:'sine.inOut'},8.74)
    .to(s,{rest:1,y:0,duration:2.4,ease:'sine.inOut'},9.5);
   const end=tl.duration();
+  const updateBrand=makeBrandSequence();
   const normal=new THREE.Vector3(),projection=new THREE.Matrix4(),screen=new THREE.Matrix4();
   function renderCPU(m,brightness){
     screen.multiplyMatrices(projection,m.matrixWorld);
@@ -364,12 +408,13 @@ function begin(){
     if(renderer)post.render(s,charge);
     else{sparks.project(projection);post.bloom(charge,s.wafer)}
     product.style.setProperty('--ground',(.94-.46*smooth(1.4,3.4,t)+.32*s.base-.08*idle).toFixed(3));
+    updateBrand(t);
     const stage=t<2.97?'Silica sand':t<5.38?'Silicon wafer':t<6.79?'Silicon die':t<8.68?'Chip assembly':'Finished chip';
     const icon=t>=end?'again':paused?'play':'pause';
     const text=t>=end?'Replay':stage;
     if(label.textContent!==text||control.dataset.icon!==icon){
       control.dataset.icon=icon;
-      control.setAttribute('aria-label',icon==='again'?'Replay sand to chip animation':(icon==='pause'?'Pause':'Resume')+' animation, '+stage);
+      control.setAttribute('aria-label',icon==='again'?'Replay Garden Agencies tagline and sand to chip animation':(icon==='pause'?'Pause':'Resume')+' animation, '+stage);
       label.textContent=text;
     }
   }
@@ -389,6 +434,7 @@ function begin(){
     dirty=true;requestFrame();
   }
   function halt(){
+    hero.classList.remove('sequenced');
     failed=true;control.hidden=true;product.classList.remove('show-scene');
     cancelAnimationFrame(raf);raf=0;
   }
