@@ -4,9 +4,44 @@ const menu = $('#menu');
 const menuLinks = Array.from(menu.querySelectorAll('a'));
 const isHome = document.body.classList.contains('landing');
 const sections = isHome ? menuLinks.map(a => $(a.hash)) : [];
+const toggle = $('#menu-toggle');
+const links = $('#nav-links');
+toggle.hidden = false;
+
+function closeMenu() {
+  toggle.setAttribute('aria-expanded', 'false');
+}
+function positionLinks() {
+  const box = menu.getBoundingClientRect();
+  const below = innerHeight - box.bottom;
+  links.classList.toggle('above', box.top > below);
+  links.style.maxHeight = Math.max(80, Math.max(box.top, below) - 22) + 'px';
+}
+toggle.addEventListener('click', () => {
+  if (toggle.getAttribute('aria-expanded') === 'true') return closeMenu();
+  positionLinks();
+  toggle.setAttribute('aria-expanded', 'true');
+});
+menu.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+    closeMenu();
+    toggle.focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!toggle.contains(event.target)) closeMenu();
+});
+document.addEventListener('focusin', event => {
+  if (!menu.contains(event.target) || event.target.closest('.enquire')) closeMenu();
+});
+
 let frame = 0;
 function updateNav() {
   frame = 0;
+  if (toggle.getAttribute('aria-expanded') === 'true') {
+    if (toggle.offsetWidth) positionLinks();
+    else closeMenu();
+  }
   let current = 'services';
   if (isHome) {
     const offset = Math.min(220, innerHeight * .3);
@@ -22,6 +57,18 @@ for (const event of ['scroll','resize','pageshow']) {
 }
 updateNav();
 if (isHome) {
+  // Keep tab order aligned with the visible dock as the viewport or text size changes.
+  const hero = $('#home');
+  function placeDock() {
+    const first = getComputedStyle(menu).getPropertyValue('--dock-first').trim() === '1';
+    if (first === (hero.previousElementSibling === menu)) return;
+    closeMenu();
+    if (first) hero.before(menu);
+    else hero.after(menu);
+  }
+  placeDock();
+  new ResizeObserver(placeDock).observe(menu);
+  window.addEventListener('resize', placeDock, {passive: true});
   const headline=$('#hero-title');
   const measureTitle=()=>{
     const tall=matchMedia('(max-aspect-ratio: 6/7)').matches;
@@ -37,6 +84,12 @@ if (isHome) {
   const offers=Array.from(document.querySelectorAll('.offer'));
   const photos=Array.from(document.querySelectorAll('#service-photo img'));
   for (const offer of offers) {
+    // Ignore the initial open panel. A summary click covers both touch and keyboard.
+    offer.querySelector('summary').addEventListener('click', () => {
+      if (offer.open || edited || requirement.value || form.elements.namedItem('name').value || form.elements.email.value) return;
+      service.value = offer.dataset.service;
+      showService();
+    });
     offer.addEventListener('toggle', () => {
       if (!offer.open) return;
       for (const other of offers) if(other!==offer)other.open=false;
@@ -52,10 +105,30 @@ const original=statusLine.textContent;
 const destination=$('#email').textContent.trim();
 const copy=$('#copy');
 copy.hidden=false;
-function hint(){requirement.placeholder=service.selectedOptions[0].dataset.hint}
-hint();
-service.addEventListener('change',hint);
+const hint = $('#service-hint');
+const selection = $('.selection');
+const heading = $('#contact-title');
+let edited = false;
+function showService() {
+  const option = service.selectedOptions[0];
+  hint.textContent = option.dataset.hint || '';
+  hint.hidden = !hint.textContent;
+  heading.textContent = option.dataset.slug === 'business-advisory' ? 'Discuss a project'
+    : option.dataset.slug === 'general' ? 'Send an enquiry' : 'Request a quote';
+  // A native select remains interactive while its visible label can wrap.
+  selection.textContent = option.textContent;
+  selection.hidden = false;
+  service.parentElement.classList.add('ready');
+}
+showService();
+window.addEventListener('pageshow', showService);
+service.addEventListener('change', () => {
+  edited = true;
+  showService();
+});
 form.addEventListener('input',event=>{
+  if (event.target === fallback) return;
+  edited = true;
   event.target.setCustomValidity('');
   fallback.hidden=true;
   statusLine.textContent=original;
@@ -63,7 +136,7 @@ form.addEventListener('input',event=>{
 function draft(){
   const data = new FormData(form);
   const name=data.get('name').trim();
-  const subject='Enquiry about '+service.value;
+  const subject = service.selectedOptions[0].dataset.slug === 'general' ? 'General enquiry' : 'Enquiry about ' + service.value;
   const body=['Hello Garden Agencies,','',requirement.value.trim(),'','Service: '+service.value,'Name: '+name,'Email: '+data.get('email').trim()].join('\r\n');
   return {subject,body};
 }
@@ -77,13 +150,14 @@ form.addEventListener('submit',e=>{
   e.preventDefault();
   if(!validate())return;
   const {subject,body}=draft();
-  statusLine.textContent='Send the draft from your email app. If it did not open, copy your enquiry and email '+destination+'.';
+  statusLine.textContent='Send the draft in your email app. If the app didn’t open, use Copy enquiry and email '+destination+'.';
   location.href='mailto:'+destination+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 });
 copy.addEventListener('click',async()=>{
   if(!validate())return;
   const {subject,body}=draft();
-  const text=subject+'\n\n'+body;
+  const text=subject+'\n\n'+body.replaceAll('\r\n', '\n');
+  fallback.hidden = true;
   try{
     await navigator.clipboard.writeText(text);
     statusLine.textContent='Enquiry copied. Paste it into an email to '+destination+'.';
