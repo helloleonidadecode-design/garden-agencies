@@ -169,3 +169,67 @@ copy.addEventListener('click',async()=>{
     statusLine.textContent='Copy the selected text below and email it to '+destination+'.';
   }
 });
+
+// The light moves independently of the 3D scene and never captures input.
+function installPointerGlow() {
+  const disabled = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+  const glow = document.createElement('div');
+  glow.className = 'pointer-glow';
+  glow.setAttribute('aria-hidden', 'true');
+  document.body.append(glow);
+
+  let release, nativeTouch = false;
+  function follow(point, touch) {
+    if (disabled.matches) return;
+    clearTimeout(release);
+    // Ease mouse movement only. Place taps and first arrivals immediately.
+    const smooth = !touch && glow.classList.contains('tracking') && !glow.classList.contains('touch');
+    glow.classList.toggle('smooth', smooth);
+    glow.classList.toggle('touch', touch);
+    glow.classList.add('tracking');
+    glow.style.transform = `translate3d(${point.clientX}px,${point.clientY}px,0) translate(-50%,-50%)`;
+  }
+
+  function hide() {
+    clearTimeout(release);
+    nativeTouch = false;
+    glow.classList.remove('tracking', 'smooth');
+  }
+
+  const passive = {passive: true};
+  const endTouch = () => {
+    nativeTouch = false;
+    if (glow.classList.contains('touch')) release = setTimeout(hide, 85);
+  };
+  const pointer = event => {
+    if (event.isPrimary && !nativeTouch) follow(event, event.pointerType === 'touch');
+  };
+  window.addEventListener('pointermove', pointer, passive);
+  window.addEventListener('pointerdown', pointer, passive);
+  window.addEventListener('pointerup', event => {
+    if (event.pointerType === 'touch' && !nativeTouch) endTouch();
+  }, passive);
+  window.addEventListener('pointercancel', () => {
+    if (!nativeTouch) hide();
+  }, passive);
+  document.documentElement.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'touch') hide();
+  }, passive);
+
+  // Browsers cancel touch pointers during native scrolling. Passive touch
+  // events keep the light under the finger without taking over the gesture.
+  const touch = event => {
+    if (event.touches.length !== 1) return hide();
+    nativeTouch = true;
+    follow(event.touches[0], true);
+  };
+  window.addEventListener('touchstart', touch, passive);
+  window.addEventListener('touchmove', touch, passive);
+  window.addEventListener('touchend', endTouch, passive);
+  window.addEventListener('touchcancel', hide, passive);
+  window.addEventListener('blur', hide);
+  window.addEventListener('pagehide', hide);
+  document.addEventListener('visibilitychange', hide);
+  disabled.addEventListener('change', hide);
+}
+installPointerGlow();
