@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="336" viewBox="598 -6 336 336">
+  <title>Garden Agencies</title>
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#fff4bd"/><stop offset=".24" stop-color="#f6ac39"/>
+      <stop offset=".43" stop-color="#ffe995"/><stop offset=".76" stop-color="#ec9a28"/>
+      <stop offset="1" stop-color="#a95912"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".86" y2=".68">
+      <stop stop-color="#ffe6a4"/><stop offset=".45" stop-color="#fff4ba"/><stop offset="1" stop-color="#c47a20"/>
+    </linearGradient>
+    <path id="ga" fill-rule="evenodd" d="M758 4 L606 92 V227 L757 320 V145 L736 130 H669 V163 H718 V254 L642 211 V107 L758 41 Z M774 4 L925 92 V227 L834 286 V220 L808 237 V296 L774 320 V160 L867 103 V229 L889 215 V108 L774 41 Z M808 175 L835 158 V198 L808 215 Z"/>
+  </defs>
+  <use href="#ga" fill="#02091a" stroke="#02091a" stroke-width="9" stroke-linejoin="round" transform="translate(3 4)"/>
+  <use href="#ga" fill="url(#metal)" stroke="url(#edge)" stroke-width="3.5" stroke-linejoin="round"/>
+  <path fill="#fff5c9" opacity=".52" d="M609 94 755 9v5L612 97v126l-3 2Zm168 72 86-55v5l-82 53v140l-4 3Z"/>
+</svg>
