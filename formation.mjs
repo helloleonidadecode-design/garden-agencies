@@ -1,3 +1,4 @@
+import { seedSand, moveSand } from './sand-flight.mjs';
 import { makePackage, cavities } from './package-model.mjs';
 import { pipeline, ions, fallbackFinish } from './optics.mjs';
 import * as THREE from 'three';
@@ -234,21 +235,10 @@ function begin(){
   const swatches=cpu?new Uint32Array(grainCount*16):null;
   const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
   const rgba=(r,g,b)=>littleEndian?(255<<24)|(b<<16)|(g<<8)|r:(r<<24)|(g<<16)|(b<<8)|255;
-  for(let i=0;i<grainCount;i++){
-    const k=i*9,a=rand()*tau;
-    const r=Math.pow(rand(),.66),edge=i%17===0;
-    const radius=r*(2.15+.12*sin(a*4)+.08*cos(7*a))+(edge ? .56*rand() : 0);
-    const ripple=.035*cos(a*8+r*8)+.025*cos(16*a+12*r)+.01*sin(40*a+r*10);
-    const hill=max(0,1-r+sin(r*9+a*2)*.038+ripple*sin(Math.PI*r));
-    const x=radius*cos(a)-.12*hill, z=radius*sin(a)*.81;
-    const y=hill*1.63-.84-.28*z+rand()*.045;
-    const amt=rand(),end=2.217*sqrt(rand()),b=a+rand()*1.5;
-    samples.set([x,y,z,amt,b,end,rand(),rand(),rand()],k);
-    const shade=clamp(.55-.22*cos(a)-.06*sin(a)+ripple*1.65+.53*(rand()-.5)+.09*hill);
-    const red=min(1,.41+shade*.88),green=.235+shade*.68,blue=.099+shade*.62;
-    colors.set([red,green,blue],3*i);
-    sizes[i]=(.008+.019*rand())*(edge ? .58 : 1)*(cpu?1.15:1);
-    if(cpu)for(let step=0;step<16;step++){
+  seedSand(samples,colors,sizes,rand,cpu);
+  if(cpu)for(let i=0;i<grainCount;i++){
+    const red=colors[3*i],green=colors[3*i+1],blue=colors[3*i+2];
+    for(let step=0;step<16;step++){
       const k=step/15;
       swatches[i+step*grainCount]=rgba(Math.round(lerp(255*red,91*red,k)),Math.round(lerp(255*green,190*red,k)),Math.round(lerp(255*blue,255,k)));
     }
@@ -260,27 +250,7 @@ function begin(){
     grainAlpha.value=1-smooth(3.09,3.8,t);
     const dissolve=smooth(1.47,3.45,t);
     dustMaterial.uniforms.cooling.value=smooth(2.34,3.32,t);
-    // Project destination points to the tilted wafer, including its live rotation.
-    const m=wafer.matrixWorld.elements;
-    for(let i=0;i<grainCount;i++){
-      const k=9*i,j=3*i;
-      const x=samples[k],y=samples[k+1],z=samples[k+2],delay=samples[k+3];
-      const end=samples[k+5],noise=samples[k+6],wave=samples[k+7],f=samples[k+8];
-      const fall=smooth(-.85+delay*1.17,.1+delay*1.17,t);
-      const move=smooth(.91+delay*.98,2.84+delay*.90,t);
-      const arc=sin(Math.PI*move);
-      const phase=samples[k+4]+(move-1)*(4.74+noise*2.2);
-      const u=end*cos(phase),v=end*sin(phase);
-      const tx=m[0]*u+m[4]*v+m[12],ty=m[1]*u+m[5]*v+m[13],tz=m[2]*u+m[6]*v+m[14];
-      const drift=(1-fall);
-      const rise=arc*(.76+wave*1.04);
-      points[j]=lerp(x*(.23+.77*fall)+.16*drift,tx,move)+rise*.63*cos(phase);
-      // Keep the falling stream inside the model area, clear of the company name.
-      const startHeight=lerp(y,1.12+.5*f,drift);
-      const altitude=lerp(startHeight,ty,move)+rise*(.32+.6*f)+sin(phase)*arc*.38;
-      points[j+1]=altitude>1.4?1.4+.33*Math.tanh((altitude-1.4)/.33):altitude;
-      points[j+2]=lerp(z,tz+.012,move)+rise*.62*sin(phase);
-    }
+    moveSand(points,samples,wafer.matrixWorld.elements,t);
     factor.value=(canvas.width/width)*(1+.54*sin(Math.PI*dissolve)-.38*dissolve);
     data.needsUpdate=true;
   }
@@ -345,12 +315,13 @@ function begin(){
     core.position.z=.004+s.pick*.39+s.lift*.42-s.land*.542;
     core.scale.setScalar(lerp(tile/2.005,1,s.lift));
     backing.visible=s.base>0;
-    backing.position.z=-.225-1.36*(1-s.base);
+    backing.position.z=-.225-.66*(1-s.base);
     substrate.visible=s.socket>0;substrate.position.z=-.044-.7*(1-s.socket);
-    lugs.visible=s.legs>0; lugs.position.z=-.101-.65*(1-s.legs);
+    lugs.visible=s.legs>0; lugs.position.z=-.101-.24*(1-s.legs);
+    // Let the pins approach from outside the carrier without swinging below the frame.
     pinSides.forEach((bank,i)=>{
-      bank.position.y=-(1-s.legs)*(.8+(i%2)*.19);
-      bank.rotation.x=(1-s.legs)*.74;
+      bank.position.y=-(1-s.legs)*(.38+(i%2)*.07);
+      bank.rotation.x=(1-s.legs)*.12;
     });
     frameGroup.visible=s.case>0;frameGroup.position.z=.083+.69*(1-s.case);
     frameGroup.rotation.z=(1-s.case)*.175;
