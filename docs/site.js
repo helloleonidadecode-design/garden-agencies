@@ -148,6 +148,8 @@ function validate(){
 }
 const chat=$('#chat');
 const emailButton=$('#draft');
+const inlineSend=form.querySelector('button[type=submit]');
+inlineSend.hidden=!window.fetch;
 chat.hidden=false;
 if(emailButton)emailButton.hidden=false;
 
@@ -172,9 +174,9 @@ function openDraft(){
 }
 form.addEventListener('submit',e=>{
   if(form.hidden||!validate()){e.preventDefault();return}
-  if(form.getAttribute('action').startsWith('mailto:')){
+  if(!window.fetch || !form.dataset.inbox){
     e.preventDefault();
-    openDraft();
+    return openDraft();
   }
   if(form.dataset.inbox && window.fetch){
     e.preventDefault();
@@ -191,8 +193,8 @@ async function sendEnquiry(){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch(form.action,{method:'POST',body:data,headers:{Accept:'application/json'},
-      mode:'same-origin',signal:controller.signal,redirect:'error'});
+    const response=await fetch(form.dataset.inbox,{method:'POST',body:data,headers:{Accept:'application/json'},
+      mode:'cors',credentials:'omit',signal:controller.signal,redirect:'error'});
     const reply=await response.json();
     if(response.ok && /^GA-[A-F0-9]{12}$/.test(reply.reference)){
       form.reset();
