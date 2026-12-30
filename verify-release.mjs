@@ -2,16 +2,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { seedSand, moveSand } from './sand-flight.mjs';
-import { rand } from './surfaces.mjs';
-import { Object3D } from 'three';
 const root = dirname(fileURLToPath(import.meta.url));
-const req = createRequire(import.meta.url);
-const dir = existsSync(join(root,'dist/index.html')) ? join(root,'dist') : root;
+const dir=root;
 const read = path => readFileSync(join(dir,path));
 const text = path => read(path).toString('utf8');
 const digest = (file,alg,format) => createHash(alg).update(read(file)).digest(format);
@@ -23,7 +18,17 @@ const local = path => {
   return file;
 };
 const headers=text('_headers');
-const pages=readdirSync(dir).filter(x=>x.endsWith('.html'));
+const pages=readdirSync(dir).filter(x=>x.endsWith('.html')&&!['404.html','thanks.html'].includes(x));
+const endpoint='https://garden-agencies.skillfulhaven65.chatgpt.site/enquiries';
+const target=text('index.html').match(/<form [^>]*action="([^"]+)"/)[1];
+const mail='mailto:semiconductor@garden-agencies.com';
+assert.equal(target,mail);
+assert.ok(text('privacy.html').includes('90 days'));
+const allowed='';
+assert.ok(text('404.html').includes('noindex, follow'));
+assert.ok(read('mark.svg').length<10000&&!text('mark.svg').includes('base64,'));
+assert.ok(read('silica-720.webp').length<60000);
+assert.ok(read('silicon-720.webp').length<65000 && read('silicon.webp').length<200000);
 assert.equal(pages.length,7);
 assert.ok(pages.includes('privacy.html') && text('sitemap.xml').includes('/privacy.html</loc>'));
 for (const expected of ["frame-ancestors 'none'",'X-Frame-Options: DENY','X-Content-Type-Options: nosniff','Referrer-Policy: no-referrer','Permissions-Policy:']) assert.ok(headers.includes(expected),expected);
@@ -33,7 +38,7 @@ for (const name of pages) {
   assert.ok(meta && meta.index<html.indexOf('<link'),name+' must set policy before resources');
   assert.ok(headers.includes('Content-Security-Policy: '+meta[1]+"; frame-ancestors 'none'"));
   const rules=meta[1].split('; ');
-  for(const rule of ["default-src 'none'","script-src 'self'","base-uri 'none'","object-src 'none'","connect-src 'none'","style-src 'self'","form-action mailto:","frame-src 'none'"]) assert.ok(rules.includes(rule),rule);
+  for(const rule of ["default-src 'none'","script-src 'self'","base-uri 'none'","object-src 'none'",'connect-src '+endpoint,"style-src 'self'","form-action "+allowed+"mailto:","frame-src 'none'"]) assert.ok(rules.includes(rule),rule);
   assert.ok(!/unsafe-|frame-ancestors/.test(meta[1]));
   assert.ok(html.includes('<meta name="referrer" content="no-referrer">'));
   assert.ok(!/\son\w+="|\sstyle="|<(?:iframe|embed|object)\b/i.test(html));
@@ -56,7 +61,10 @@ for (const name of pages) {
   assert.ok(html.includes('href="privacy.html"'));
   if(name!=='privacy.html'){
     const form=html.match(/<form\b[\s\S]+?<\/form>/)?.[0];
-    assert.ok(form?.includes('action="mailto:semiconductor@garden-agencies.com"'));
+    assert.ok(form?.includes('action="'+target+'"') && form.includes('method="post"'));
+    assert.ok(html.includes('https://wa.me/919820775333?text=') && html.includes('id="chat"') && html.includes('id="copy"'));
+    assert.ok(form.includes('data-inbox="'+endpoint+'"'));
+    assert.ok(form.includes('name="website"') && form.includes('name="form-name" value="enquiries"') && form.includes('Send enquiry'));
     assert.ok(form.includes('href="privacy.html"')&&form.includes('aria-describedby="service-hint privacy"'));
   }else assert.ok(!html.includes('<form') && html.includes('Privacy%20request'));
   if(name==='index.html'){
@@ -64,7 +72,9 @@ for (const name of pages) {
     assert.equal(new Set(choices).size,5);
     assert.equal(choices.filter(file=>resources.has(file)).length,1);
     const bytes=[...resources].reduce((sum,file)=>sum+read(file).length,read(name).length);
-    assert.ok(bytes<=1536*1024,'Homepage exceeds the 1536 KiB source budget');
+    assert.ok(bytes<=1152*1024,'Homepage exceeds the 1152 KiB source budget');
+    assert.ok(html.includes('class="hero-actions"') && html.includes('class="proposition"'));
+    assert.ok(html.includes('aria-label="Silica sand, Pause animation"'));
     console.log('Homepage incl. larger poster:',bytes,'bytes');
   }
 }
@@ -72,46 +82,19 @@ for (const name of pages) {
 const {outputFiles}=await build({
   absWorkingDir:root,entryPoints:['formation.mjs'],bundle:true,minify:true,target:'es2020',format:'iife',
   outfile:'formation.js',legalComments:'eof',write:false,
-  banner:{js:'/*! Three.js\n'+readFileSync(join(dirname(req.resolve('three')),'..','LICENSE'),'utf8')+'*/'}
 });
 assert.ok(read('formation.js').equals(Buffer.from(outputFiles[0].contents)),'Animation differs from the locked build');
 console.log('Verified all seven pages, integrity, privacy links, security policy and exact animation bundle.');
 
-// Reproduce the opening power2.inOut rotation through the final sand frame.
-for (const cpu of [false,true]) {
-  const n=cpu?10400:23000, wafer=new Object3D();
-  const samples=new Float32Array(n*9), positions=new Float32Array(n*3);
-  seedSand(samples,new Float32Array(n*3),new Float32Array(n),rand,cpu);
-  for (let frame=0;frame<=228;frame++) {
-    const t=frame/60;
-    const p=Math.max(0,Math.min(1,(t-1.25)/3.03));
-    const ease=p<.5?4*p**3:1-4*(1-p)**3;
-    wafer.rotation.set(-.89+.23*ease,0,-1.46+1.72*ease);
-    wafer.position.y=-.25+.33*ease;
-    wafer.updateMatrixWorld();
-    const m=wafer.matrixWorld.elements;
-    moveSand(positions,samples,m,t);
-    let top=-Infinity, bottom=Infinity, side=0;
-    for (let j=0;j<positions.length;j+=3) {
-      side=Math.max(side,Math.abs(positions[j]));
-      top=Math.max(top,positions[j+1]);
-      bottom=Math.min(bottom,positions[j+1]);
-    }
-    // The visible width can be narrower than the 6.6-unit canvas on phones.
-    assert.ok(side<3.1 && top<1.86 && bottom> -1.9, 'Sand outside the hero at '+t);
-    if (t>=2.2 && t<=2.95) {
-      let nearTop=0;
-      for(let j=1;j<positions.length;j+=3) if(positions[j]>=top-.02)nearTop++;
-      // A compressed band of grains at the maximum height looks like a cut edge.
-      assert.ok(nearTop<n*.003,'Flat edge on rising sand at '+t);
-    }
-  }
-  const m=wafer.matrixWorld.elements;
-  for (let k=0,j=0;k<samples.length;k+=9,j+=3) {
-    const u=samples[k+5]*Math.cos(samples[k+4]), v=samples[k+5]*Math.sin(samples[k+4]);
-    assert.ok(Math.abs(positions[j]-(m[0]*u+m[4]*v+m[12])) < 1e-5);
-    assert.ok(Math.abs(positions[j+1]-(m[1]*u+m[5]*v+m[13])) < 1e-5);
-    assert.ok(Math.abs(positions[j+2]-(m[2]*u+m[6]*v+m[14]+.012)) < 1e-5);
-  }
+const home=text('index.html');
+const motionAssets=[...home.matchAll(/\sdata-(?:src|small|still)="([^"]+)"/g)];
+assert.equal(motionAssets.length,8);
+for(const [,path] of motionAssets){
+  const asset=local(path);
+  assert.equal(path,asset+'?v='+digest(asset,'sha256','hex').slice(0,12));
 }
-console.log('Verified sand flight and wafer landing at 60 fps for both particle counts.');
+assert.ok(!home.includes('wafer-scroll'));
+assert.ok(home.includes('id="wafer-modal"') && home.includes('id="wafer-open"'));
+assert.ok(home.includes('id="formation"') && home.includes('id="insight"'));
+await import('./verify-camera.mjs');
+await import('./verify-film.mjs');

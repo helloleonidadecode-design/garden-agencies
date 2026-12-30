@@ -2,14 +2,13 @@
   "name": "garden-agencies",
   "version": "1.0.0",
   "private": true,
-  "description": "Build and verify the Garden Agencies static website",
+  "type": "module",
+  "description": "Garden Agencies Private Limited website for GitHub Pages",
   "scripts": {
-    "build": "node bundle.mjs",
-    "test": "node verify-release.mjs"
+    "build": "node bundle.mjs && python3 build.py",
+    "test": "node verify-release.mjs && python3 verify.py"
   },
   "devDependencies": {
-    "esbuild": "0.25.12",
-    "gsap": "3.13.0",
-    "three": "0.160.1"
+    "esbuild": "0.25.12"
   }
 }

@@ -57,31 +57,6 @@ for (const event of ['scroll','resize','pageshow']) {
 }
 updateNav();
 if (isHome) {
-  // Keep tab order aligned with the visible dock as the viewport or text size changes.
-  const hero = $('#home');
-  function placeDock() {
-    const first = getComputedStyle(menu).getPropertyValue('--dock-first').trim() === '1';
-    if (first === (hero.previousElementSibling === menu)) return;
-    closeMenu();
-    if (first) hero.before(menu);
-    else hero.after(menu);
-  }
-  placeDock();
-  new ResizeObserver(placeDock).observe(menu);
-  window.addEventListener('resize', placeDock, {passive: true});
-  const headline=$('#hero-title .nameplate');
-  const measureTitle=()=>{
-    const tall=matchMedia('(max-aspect-ratio: 6/7)').matches;
-    const first=headline.firstElementChild, last=headline.lastElementChild;
-    const span=tall?first.offsetWidth:headline.offsetWidth;
-    if (!span) return;
-    const scale=Math.min(1.38,document.documentElement.clientWidth*(tall ? .907 : .929)/span);
-    headline.style.setProperty('--fit',scale);
-    if(tall) last.style.setProperty('--widen', first.offsetWidth / last.offsetWidth);
-  };
-  measureTitle();
-  document.fonts.ready.then(measureTitle);
-  window.addEventListener('resize',measureTitle,{passive:true});
   const offers=Array.from(document.querySelectorAll('.offer'));
   const photo=$('#service-photo img');
   for (const offer of offers) {
@@ -94,12 +69,13 @@ if (isHome) {
     offer.addEventListener('toggle', () => {
       if (!offer.open) return;
       for (const other of offers) if(other!==offer)other.open=false;
+      photo.alt=offer.dataset.alt;
       photo.src=offer.dataset.photo;
     });
   }
 }
 const form=$('#enquiry');
-// GitHub Pages cannot set frame-ancestors. Keep the form out of third-party embeds.
+// Keep the form out of third-party embeds on static exports too.
 // This is a usability safeguard, not a substitute for the response header.
 function thirdPartyFrame() {
   if (window.top === window.self) return false;
@@ -133,6 +109,10 @@ function showService() {
   hint.hidden = !hint.textContent;
   heading.textContent = option.dataset.slug === 'business-advisory' ? 'Discuss a project'
     : option.dataset.slug === 'general' ? 'Send an enquiry' : 'Request a quote';
+  $('#contact-intro').textContent = option.dataset.slug === 'business-advisory'
+    ? 'For an auction, include the bid deadline. For redevelopment, tell us who is involved.'
+    : option.dataset.slug === 'general' ? 'Our Mumbai team handles enquiries for all five services.'
+    : 'You can send a parts list or photos by email or WhatsApp.';
   // A native select remains interactive while its visible label can wrap.
   selection.textContent = option.textContent;
   selection.hidden = false;
@@ -154,7 +134,9 @@ form.addEventListener('input',event=>{
 function draft(){
   const data = new FormData(form);
   const name=data.get('name').trim();
-  const subject = service.selectedOptions[0].dataset.slug === 'general' ? 'General enquiry' : 'Enquiry about ' + service.value;
+  const slug=service.selectedOptions[0].dataset.slug;
+  const subject = slug === 'general' ? 'General enquiry'
+    : slug === 'business-advisory' ? 'Discuss a project with Business Advisory' : 'Quote request for ' + service.value;
   const body=['Hello Garden Agencies,','',requirement.value.trim(),'','Service: '+service.value,'Name: '+name,'Email: '+data.get('email').trim()].join('\r\n');
   return {subject,body};
 }
@@ -164,27 +146,100 @@ function validate(){
   }
   return form.reportValidity();
 }
-form.addEventListener('submit',e=>{
-  e.preventDefault();
+const chat=$('#chat');
+const emailButton=$('#draft');
+const inlineSend=form.querySelector('button[type=submit]');
+inlineSend.hidden=!window.fetch;
+chat.hidden=false;
+if(emailButton)emailButton.hidden=false;
+
+function showManual(message,text){
+  fallback.hidden=false;
+  fallback.value=text;
+  fallback.focus();
+  fallback.select();
+  statusLine.textContent=message;
+}
+function openDraft(){
   if(form.hidden||!validate())return;
   const {subject,body}=draft();
-  statusLine.textContent='Send the draft in your email app. If the app didn’t open, use Copy enquiry and email '+destination+'.';
-  location.href='mailto:'+destination+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  const link='mailto:'+destination+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  // Check the encoded length. Non-ASCII characters may need several bytes.
+  if(link.length>1900){
+    showManual('This message is too long for an email link. Copy the full text below and email it to '+destination+'.',subject+'\n\n'+body);
+    return;
+  }
+  statusLine.textContent='Send the draft in your email app. If it didn’t open, choose WhatsApp or Copy enquiry.';
+  location.href=link;
+}
+form.addEventListener('submit',e=>{
+  if(form.hidden||!validate()){e.preventDefault();return}
+  if(!window.fetch || !form.dataset.inbox){
+    e.preventDefault();
+    return openDraft();
+  }
+  if(form.dataset.inbox && window.fetch){
+    e.preventDefault();
+    sendEnquiry();
+  }
+});
+async function sendEnquiry(){
+  if(form.getAttribute('aria-busy')==='true')return;
+  const data=new URLSearchParams(new FormData(form));
+  const fields=Array.from(form.elements).filter(f=>!f.disabled);
+  fields.forEach(f=>f.disabled=true);
+  form.setAttribute('aria-busy','true');
+  statusLine.textContent='Sending your enquiry…';
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch(form.dataset.inbox,{method:'POST',body:data,headers:{Accept:'application/json'},
+      mode:'cors',credentials:'omit',signal:controller.signal,redirect:'error'});
+    const reply=await response.json();
+    if(response.ok && /^GA-[A-F0-9]{12}$/.test(reply.reference)){
+      form.reset();
+      fallback.value='';
+      fallback.hidden=true;
+      edited=false;
+      showService();
+      statusLine.textContent='Enquiry received. Your reference is '+reply.reference+'. Our team will reply by email.';
+    }else if(response.status===429){
+      statusLine.textContent='Please wait a few minutes before sending again, or contact us by email or WhatsApp.';
+    }else if(response.status===400){
+      statusLine.textContent='Check your contact details, service and message, then try again.';
+    }else throw new Error('No receipt');
+  }catch{
+    statusLine.textContent='We couldn’t confirm delivery. Your details are still here. Please try again, open an email draft or use WhatsApp.';
+  }finally{
+    clearTimeout(timeout);
+    fields.forEach(f=>f.disabled=false);
+    form.removeAttribute('aria-busy');
+    statusLine.focus({preventScroll:true});
+    statusLine.scrollIntoView({block:'nearest'});
+  }
+}
+emailButton?.addEventListener('click',openDraft);
+chat.addEventListener('click',()=>{
+  if(form.hidden||!validate())return;
+  const {subject,body}=draft();
+  const link='https://wa.me/919820775333?text='+encodeURIComponent(body);
+  if(link.length>1900){
+    showManual('This message is too long for a chat link. Copy the full text and paste it into the WhatsApp chat using the link by our phone number.',subject+'\n\n'+body);
+    return;
+  }
+  statusLine.textContent='Review the message in WhatsApp and tap Send. If the chat didn’t open, choose Copy enquiry.';
+  window.open(link,'_blank','noopener,noreferrer');
 });
 copy.addEventListener('click',async()=>{
   if(form.hidden||!validate())return;
   const {subject,body}=draft();
   const text=subject+'\n\n'+body.replaceAll('\r\n', '\n');
-  fallback.hidden = true;
-  try{
+  fallback.hidden=true;
+  try {
     await navigator.clipboard.writeText(text);
-    statusLine.textContent='Enquiry copied. Paste it into an email to '+destination+'.';
-  }catch{
-    fallback.hidden=false;
-    fallback.value=text;
-    fallback.focus();
-    fallback.select();
-    statusLine.textContent='Copy the selected text below and email it to '+destination+'.';
+    statusLine.textContent='Enquiry copied. Paste it into WhatsApp or an email to '+destination+'.';
+  } catch {
+    showManual('Copy the selected text below and paste it into WhatsApp or an email to '+destination+'.',text);
   }
 });
 
