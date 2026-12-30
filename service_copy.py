@@ -17,7 +17,7 @@ guides = {
             ('Can you help with only part of the journey?',
              'Yes. Tell us who has already booked freight and which part you want us to coordinate. For instance, a buyer may have arranged transport to the port but still need help with clearance and local delivery.'),
             ('What if I am exporting from India?',
-             'Give the pickup city, destination country and the buyer’s preferred port or delivery address. Mention any packing or documentation requirements in the purchase order. A summary is enough for the first conversation.')
+             'Tell us where to collect the goods, which country they’re going to and which port or delivery address the buyer prefers. Mention any packing or documentation requirements in the purchase order. A summary is enough for the first conversation.')
         ]},
     'semiconductors': {
         'heading': 'Component sourcing questions',
@@ -29,12 +29,12 @@ guides = {
             ('Prototype or production run?',
              'A workshop building ten prototypes may accept cut tape. An assembly line may need full reels in a particular orientation. Tell us how your team will fit the components, the minimum quantity you need on the first delivery and the quantity you expect to order later. We can ask for separate prices and lead times for those quantities.'),
         ],
-        'example': 'We need 250 units of STM32F103C8T6 for assembly in Navi Mumbai. Please quote the exact part, indicate the packing format and confirm whether you can supply 50 units earlier for a pilot run.',
+        'example': 'We need 250 units of STM32F103C8T6 for assembly in Navi Mumbai. Please quote for this exact part, specify the packaging and confirm whether you can supply 50 units earlier for a pilot run.',
         'faq': [
             ('Can I request an alternative for a discontinued part?',
              'Yes. Mark that line as open to alternatives and list the electrical, package and temperature requirements your engineers need to preserve. Your engineering team can review any proposed substitute before you place an order.'),
             ('How do I share a long bill of materials?',
-             'Email the list as a spreadsheet with one item per row. Include manufacturer, order code, quantity and any approved alternatives. Remove confidential design notes, customer details and prices you do not want to share.'),
+             'Email the list as a spreadsheet with one item per row. For each item, include the manufacturer’s name, the order code, the quantity and any approved alternatives. Remove confidential design notes, customer details and prices you do not want to share.'),
             ('What should I include if I need traceability?',
              'Specify which records your quality team needs and any restrictions on date codes or mixed lots. We can ask suppliers what they can provide with the quoted parts. Confirm the documentation you need before accepting an offer.')
         ]},
@@ -46,7 +46,7 @@ guides = {
             ('How is the scrap stored?',
              'Clean offcuts of a single grade and a mixed bin of turnings are different lots. A buyer will want to know whether the material contains oil, insulation, moisture or other metals. Describe how it is packed and whether the seller can load it. If the lot is still growing, give the current estimate and the expected collection date.'),
             ('Comparing collected and delivered prices',
-             'When one offer is per kilogram at the seller’s yard and another is per tonne delivered, the headline rate only tells part of the story. Ask who pays for weighing, loading and transport. Identify which weighbridge reading would be used and whether the quoted amount covers the full lot or a smaller trial quantity.'),
+             'If one seller quotes per kilogram at the yard and another quotes per tonne including delivery, first convert both prices to the same unit. Ask who pays for weighing, loading and transport. Identify which weighbridge reading would be used and whether the quoted amount covers the full lot or a smaller trial quantity.'),
         ],
         'example': 'We have approximately three tonnes of sorted stainless steel 304 sheet offcuts in Bhiwandi. The material is in bins and a forklift is available. Please quote for collection of the full lot next week.',
         'faq': [
@@ -55,7 +55,7 @@ guides = {
             ('Do you handle recurring scrap enquiries?',
              'You can ask about regular collections. Provide the estimated quantity per week or month, the space available for storage and any restrictions on vehicle access. We will check possible arrangements with prospective buyers.'),
             ('Can I send photos of a lot?',
-             'Yes. Use email or WhatsApp to share a wide view of the lot and a close view of the material. Include an estimate of weight in the message. Crop out unrelated documents, people and vehicle numbers.')
+             'Yes. Email us or use WhatsApp to send a photo of the whole lot and a close-up of the material. Include the estimated weight in your message. Crop out unrelated documents, people and vehicle numbers.')
         ]},
     'machinery': {
         'heading': 'Specifying production equipment',
@@ -65,12 +65,12 @@ guides = {
             ('How much output do you need?',
              'A rated speed in pieces per minute is hard to compare with a target in finished cartons per shift. Share the shift length, product sizes and time allowed for changeovers. If you run several products on the same machine, give the smallest and largest sizes and the one you run most often.'),
             ('Will it fit at your site?',
-             'Include the available floor area and any limits along the route from the unloading point to the work area. A machine may fit on the shop floor but be too wide for the loading door. Flag the available electrical supply and compressed air, and say who will arrange unloading and installation.'),
+             'Include the available floor area and any limits along the route from the unloading point to the work area. A machine may fit on the shop floor but be too wide for the loading door. Tell us what power and compressed air supplies are available and who will arrange unloading and installation.'),
         ],
         'example': 'Our packaging line in Vasai needs a conveyor to move 12 kg cartons between two stations four metres apart. Please quote for one unit and show freight, installation and spare parts separately.',
         'faq': [
             ('Can you source a replacement for an existing machine?',
-             'Share the make, model and the function it performs. If you want a different model, tell us which fixtures, controls or connections must still work with the replacement. You can send a photo of the rating plate by email.'),
+             'Tell us the make and model of the machine and what you use it for. If you want a different model, list the fixtures, controls or connections that must still work with the replacement. You can send a photo of the rating plate by email.'),
             ('Does a quotation include commissioning?',
              'That depends on the supplier’s offer. Ask for commissioning, operator training and any site visits to be shown separately. Include the installation city so the supplier can account for travel and on-site time.'),
             ('How should I compare two machinery quotations?',
@@ -80,7 +80,7 @@ guides = {
         'heading': 'Before a project discussion',
         'points': [
             ('Preparing for a redevelopment meeting',
-             'A housing society comparing proposals may need to know which points still need an answer from each developer. Start with the area, the type of property and the stage of discussions. Tell us who is coordinating the meeting and what the members need to decide. We can help organise the questions and arrange follow-up with the people involved.'),
+             'If your housing society is comparing proposals, list the questions each developer still needs to answer. Start with the area, the type of property and the stage of discussions. Tell us who is coordinating the meeting and what the members need to decide. We can help you prepare for the meeting and follow up with each developer afterwards.'),
             ('Reviewing an auction notice',
              'Send the public notice or a link to it, the lot reference and any dates for inspection or registration. If a lot includes machinery, note whether you need help asking about access, dismantling or transport. We can put the practical questions in order before you speak with the auction organiser. You decide whether to participate and what to bid.'),
             ('Following up on a commercial matter',

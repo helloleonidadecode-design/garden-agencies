@@ -69,7 +69,7 @@ def icon(key):
 
 services=[
 dict(slug="import-export",name="Import & Export",title="Import and export services",seo="Import & Export Services in Mumbai",image="export",icon="ship",alt="Container ship leaving a port at dusk",
- summary="We connect Indian buyers and exporters with overseas suppliers and customers, then coordinate the paperwork, shipping and customs clearance.",
+ summary="We help Indian importers find suppliers abroad and Indian exporters find overseas buyers. We also coordinate shipping, paperwork and customs clearance.",
  intro="If you have a purchase order, tell our Mumbai team which shipping arrangements are in place. If you need a supplier or buyer, send the product details, quantity and route.",
  needs=["Product description and order quantity","Origin and destination, including ports if known","Target delivery date and any agreed shipping terms"],hint="What are you buying or selling? Include the quantity, origin, destination and target date."),
 dict(slug="semiconductors",name="Semiconductors & Electronics",title="Semiconductor and electronic component sourcing",seo="Electronic Component Sourcing in Mumbai",image="chips",icon="chip",alt="Microprocessor and fine circuit board traces",
@@ -79,11 +79,11 @@ dict(slug="semiconductors",name="Semiconductors & Electronics",title="Semiconduc
 dict(slug="metals",name="Metals & Resources",title="Metals and industrial scrap trading",seo="Metals & Industrial Scrap Trading in Mumbai",image="steel",icon="metal",alt="Rolled metal coils in an industrial warehouse",
  summary="We bring buyers and sellers together for ferrous and non-ferrous metals, industrial scrap and recyclable materials.",
  intro="Are you buying or selling? Include the metal grade, form, condition and weight. For scrap, tell us whether it’s sorted or mixed and where it can be collected.",
- needs=["Buy or sell, metal type, grade and condition","Quantity with units and availability date","Collection or delivery location"],hint="Are you buying or selling? Include grade, form, weight, pickup or delivery location and target date."),
+ needs=["Whether you’re buying or selling, plus the type, grade and condition of the metal","Quantity with units and availability date","Collection or delivery location"],hint="Are you buying or selling? Include the grade, form and weight of the metal. Tell us where and when you need collection or delivery."),
 dict(slug="machinery",name="Industrial Machinery",title="Industrial machinery sourcing",seo="Industrial Machinery Sourcing in Mumbai",image="machinery",icon="factory",alt="Robotic arm working on a metal component",
- summary="We find suppliers for production equipment based on your operation, capacity needs and technical specifications.",
+ summary="We help you find production equipment that meets your technical specifications and can handle the volume you need.",
  intro="What does your production line need to do? Tell us which features are essential and which are optional. We can ask suppliers to quote against the same specification so you can compare their offers.",
- needs=["Machine type, application and preferred model if known","Capacity, power requirements and quantity","Delivery site and target date"],hint="Describe the machine, required output and essential features. Add quantity, delivery site and target date."),
+ needs=["Machine type, application and preferred model if known","Capacity, power requirements and quantity","Delivery site and target date"],hint="Describe the machine, required output and essential features. Include the quantity, delivery address and target date."),
 dict(slug="business-advisory",name="Business Advisory",title="Business and redevelopment advisory",seo="Business & Redevelopment Advisory in Mumbai",image="advisory",icon="case",alt="Two business professionals reviewing a redevelopment plan",
  summary="We assist with redevelopment projects, auction preparation, funding enquiries, legal liaison and debt recovery coordination.",
  intro="For redevelopment, tell us where the property is and who’s involved. For an auction, share the public notice, lot details and bid deadline. A short summary is enough for a funding enquiry or an overdue payment.",
@@ -102,8 +102,8 @@ faq=[
  ("What information do I need for a quotation?","Start with the product, quantity, delivery location and target date. For electronics, include the manufacturer and full part number. For metals, include the grade, form and weight."),
  ("Can you help if I already have a supplier?","Yes. Tell us what you have arranged so far. We can coordinate the remaining import or export documentation, shipping, customs clearance and delivery."),
  ("Can I enquire about several components at once?","Yes. List the part number and quantity for each component on a separate line. For a longer list, email your bill of materials as a spreadsheet."),
- ("Do you work with both buyers and sellers of metals?","Yes. We handle enquiries for both purchases and sales of ferrous and non-ferrous metals, industrial scrap and recyclable materials. Include the material condition and pickup or delivery city."),
- ("Where is Garden Agencies based?","Our office is on Aarey Road, opposite Udipi Vihar Hotel, Jay Prakash Nagar, Goregaon East, Mumbai 400063, Maharashtra. You can call us on +91 98207 75333 to arrange a visit.")
+ ("Do you work with both buyers and sellers of metals?","Yes. We help businesses buy and sell ferrous and non-ferrous metals, industrial scrap and recyclable materials. Describe the condition of the material and tell us where it needs to be collected or delivered."),
+ ("Where is Garden Agencies based?","Our office is on Aarey Road, opposite Udipi Vihar Hotel in Jay Prakash Nagar, Goregaon East, Mumbai, Maharashtra 400063. You can call us on +91 98207 75333 to arrange a visit.")
 ]
 motto = ('Connecting Markets.', 'Creating Opportunities.', 'Growing Together.')
 def brand(compact=False):
@@ -181,8 +181,9 @@ def about():
     return f'''<section id="about" class="section band"><div class="shell split">
 <div class="photobox"><img src="mumbai.webp" alt="Mumbai’s sea link and skyline at dusk" width="760" height="504" loading="lazy"></div>
 <div class="about-text"><h2>About Garden Agencies</h2>
-<p>Garden Agencies Private Limited is a Mumbai trading company incorporated in 2021. We source components for electronics assembly, trade metals and industrial scrap, and help manufacturers find production equipment.</p>
-<p>Our team in Goregaon East, Mumbai, helps Indian importers and exporters compare supplier quotes, coordinate customs paperwork and arrange delivery. Already have a supplier? Tell us which part of the shipment you need help with.</p>
+<p>Garden Agencies Private Limited is a Mumbai-based trading company incorporated in 2021. From our office in Goregaon East, we help Indian manufacturers source semiconductors, other electronic components and production equipment. We also trade in metals and industrial scrap.</p>
+<p>When you’re buying a machine, one quote might include delivery and installation while another covers only the machine itself. We check each offer against your specifications and ask about extra charges so you can compare the total cost.</p>
+<p>We also help Indian importers and exporters plan shipments. If you’ve already chosen a supplier, tell us what they’ve agreed to handle. We can arrange freight, coordinate customs paperwork or organise delivery to your factory or warehouse.</p>
 <dl class="credentials">
 <div><dt>Incorporated</dt><dd>21 May 2021</dd></div>
 <div><dt>Company registration (CIN)</dt><dd>{cin}</dd></div>
